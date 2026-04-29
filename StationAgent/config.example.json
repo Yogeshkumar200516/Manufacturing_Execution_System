@@ -1,0 +1,61 @@
+{
+  "backend_base_url": "http://127.0.0.1:5000",
+  "backend_token": "",
+  "station_id": "STATION_UUID",
+  "poll_interval_ms": 500,
+  "command_poll_interval_ms": 400,
+  "telemetry_interval_ms": 3000,
+  "weight_noise_threshold_g": 3.0,
+  "stable_sample_count": 5,
+  "mock_mode": true,
+  "devices": {
+    "load_sensors": [
+      {
+        "device_id": "LOAD_SENSOR_UUID",
+        "device_code": "LOAD-ST01-SLOT01",
+        "slot_id": "SLOT_01_UUID",
+        "data_pin": 5,
+        "clock_pin": 6,
+        "scale_factor": -2280.5,
+        "zero_offset": 812345
+      }
+    ],
+    "ir_sensors": [
+      {
+        "device_id": "IR_SENSOR_UUID",
+        "device_code": "IR-ST01-SLOT01",
+        "slot_id": "SLOT_01_UUID",
+        "gpio_pin": 17,
+        "active_state": 1
+      }
+    ],
+    "led_strips": [
+      {
+        "device_id": "LED_DEVICE_UUID",
+        "device_code": "LED-ST01",
+        "gpio_pin": 18,
+        "led_count": 60,
+        "brightness": 0.4,
+        "slot_led_ranges": {
+          "SLOT_01_UUID": [0, 4],
+          "SLOT_02_UUID": [5, 9]
+        }
+      }
+    ],
+    "buzzers": [
+      {
+        "device_id": "BUZZER_UUID",
+        "device_code": "BUZZ-ST01",
+        "gpio_pin": 23,
+        "active_state": 1
+      }
+    ],
+    "displays": [
+      {
+        "device_id": "DISPLAY_UUID",
+        "device_code": "DSP-ST01",
+        "type": "console"
+      }
+    ]
+  }
+}

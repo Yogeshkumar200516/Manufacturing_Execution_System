@@ -1,0 +1,689 @@
+﻿Smart Assistive Part Pick System
+Team Brief  —  What We Are Building & How
+1.  The Problem
+On our assembly lines, operators currently pick parts manually using printed work orders — with no real-time feedback confirming they grabbed the right part. This leads to:
+Issue
+Impact
+Wrong part assembled
+Quality escape; costly rework or field failure
+Missing part
+Caught only at final inspection — line stoppage
+No digital traceability
+NCR investigations take 4–8 hours to trace
+Supervisor has no live view
+Can't spot bottlenecks or errors until too late
+Override abuse
+No audit trail when steps are bypassed
+2.  What We Are Building
+An IoT-enabled guided pick system installed at each assembly station. The system lights up the correct part bin, reads sensor data when the operator picks, and instantly confirms (or alerts) whether the right part was taken — logging everything automatically.
+🔵  GUIDE
+LED lights guide the operator to the exact bin. Display shows part image + instructions.
+✅  VERIFY
+Sensors (weight, RFID, IR, camera) confirm the correct part was picked within milliseconds.
+📋  TRACE
+Every pick event is stored in the database — who picked, what, when, sensor readings, and result.
+3.  How It Works  —  Pick Flow
+Operator scans RFID badge at station
+→
+System loads pick sequence for the Work Order
+→
+LED lights correct bin (green)
+↓
+Operator reaches into bin
+→
+Sensors fire: Weight + RFID + IR + Camera
+→
+PASS → LED blue, next step loaded
+↓
+FAIL → Buzzer + red LED + error logged
+→
+Operator retries or requests override
+→
+Supervisor approves / rejects override
+↓
+All steps done → session closed
+→
+Work Order updated automatically
+→
+Shift report generated
+4.  What We Will Use
+Layer
+Technology
+What it does in our system
+Station Controller
+Raspberry Pi 4B
+Runs at each station; talks to all sensors via GPIO; publishes data over MQTT
+Part Verification
+Load Cell + RFID + IR + Camera
+Confirms the correct part was picked; multi-sensor redundancy
+Operator Feedback
+WS2812B LED + Buzzer + LCD
+Green = correct bin; Red = wrong pick; Display shows step instructions
+Communication
+MQTT (Mosquitto broker)
+Lightweight real-time messaging between Raspberry Pi units and the server
+Backend / Logic
+Node.js / Python API
+Business logic: WO management, pick verification engine, override workflow
+Database
+PostgreSQL 15
+Stores all pick events, users, BOMs, work orders, audit logs — fully traceable
+Dashboards
+Web app (LAN)
+Live supervisor view; KPI reports; override approvals — no internet needed
+5.  Who Does What  —  4 Roles
+Role
+Responsibility in the system
+Plant Manager
+Sets up the plant structure, approves BOMs, manages all users, views plant-wide KPIs and audit logs.
+Production Engineer
+Creates Bills of Materials and assembly sequences; maps parts to trolley slots; configures sensors and LED rules.
+Line Supervisor
+Releases Work Orders, assigns operators, watches the live dashboard, approves override requests, submits shift reports.
+Operator
+Logs in at station via RFID, follows step-by-step guided picks, requests override if a pick fails repeatedly.
+6.  What We Expect to Achieve
+Near-zero mis-pick rate — sensors catch wrong parts before they are assembled.
+Full digital traceability — every pick logged with operator, part, sensor readings, and timestamp.
+Faster NCR investigations — trace any defect to the exact pick event in seconds.
+Live supervisor visibility — real-time station progress, error counts, and override queue on one screen.
+Automated shift reports — quality rate, OEE, average pick time — no manual paperwork.
+CATERPILLAR INC.
+────────────────────────────────────────
+SMART ASSISTIVE PART PICK SYSTEM
+Manufacturing Execution System
+Project Documentation & Technical Specification
+PROBLEM STATEMENT
+1.1 Background & Context
+Caterpillar Inc. operates large-scale heavy-equipment manufacturing facilities where hundreds of unique parts must be picked, verified, and assembled in precise sequences every shift. Traditional manual pick processes rely on printed work orders, paper travellers, and operator memory, creating a significant risk of assembly errors.
+In a typical shift, an operator at a single assembly station may be required to pick 40 – 120 individual parts across multiple product variants. The cognitive load of tracking the correct sequence, correct quantity, and correct part number without real-time feedback creates conditions for mis-picks that lead to:
+Wrong part assembled into a machine (quality escape)
+Missing part discovered only at final inspection (rework cost)
+Incorrect torque or assembly sequence (field reliability risk)
+Regulatory traceability gaps (non-conformance reports)
+1.2 Core Problems Identified
+Problem Area
+Description
+Human Error in Part Selection
+Operators select incorrect parts from bins due to visual similarity, especially at the end of long shifts.
+No Real-Time Verification
+No automated sensor confirmation that the correct part was picked; errors are caught only at final QC.
+Poor Traceability
+Manual records cannot reliably capture which operator picked which part for which assembly unit at what time.
+Inefficient Supervisor Oversight
+Supervisors have no live dashboard to track station progress, errors, or bottlenecks across a line.
+Override Abuse
+Without a digital override workflow, supervisors cannot audit when or why assembly steps were bypassed.
+Hardware Fragmentation
+Sensor data (weight, RFID, IR, camera) exists as isolated signals with no unified platform to orchestrate them.
+1.3 Impact Quantification
+Average rework cost per mis-pick event: $350 – $1,200 (labour + parts)
+Estimated mis-pick rate without smart system: 1–3 per 100 picks
+Traceability audit effort: 4–8 hours per NCR investigation
+Supervisor blind time during active production: up to 70% of shift
+REQUIREMENTS
+2.1 Functional Requirements
+2.1.1 Part Verification
+The system MUST verify each pick using at least one of: load-cell weight, RFID scan, barcode scan, IR break-beam, or camera vision.
+Verification result (pass / fail / override / skipped) MUST be recorded immutably for every pick event.
+The system MUST alert the operator immediately upon detecting a wrong or missing part via LED strip (red / fast blink) and audible buzzer.
+2.1.2 Guided Assembly Instructions
+The system MUST display step-by-step pick instructions on a station display, including part image, slot location, and quantity.
+LED strips on the trolley MUST illuminate the correct bin/slot (green) before the operator reaches for the part.
+Voice prompts (TTS) MUST optionally reinforce each instruction in the operator's language.
+2.1.3 Work Order Management
+The system MUST support creation, release, execution, and closure of Work Orders linked to a Bill of Materials (BOM).
+A Work Order MUST define the product, variant, assembly sequence, target quantity, station, and assigned operator(s).
+The system MUST support parallel work orders across multiple stations on the same line.
+2.1.4 Override Workflow
+Operators MUST be able to request an override for a failed pick step, providing a reason code.
+Overrides MUST be reviewed and approved by a supervisor or plant manager before the session proceeds.
+All override events MUST be logged with operator, supervisor, timestamp, and reason.
+2.1.5 Reporting & KPIs
+Shift reports MUST be auto-generated at shift end, capturing total picks, pass rate, override count, and average pick time.
+KPI snapshots (hourly, shift, daily) MUST be stored for trend analysis.
+Supervisors MUST have a live dashboard showing station status, session progress, and error counts.
+2.2 Non-Functional Requirements
+Attribute
+Requirement
+Availability
+System uptime ≥ 99.5% during production shifts; offline-capable Raspberry Pi edge nodes.
+Latency
+Sensor read → LED feedback loop ≤ 200 ms. Pick event database write ≤ 500 ms.
+Scalability
+Database schema must support ≥ 50 stations, ≥ 500 pick events/hour per station.
+Security
+Role-based access control (RBAC); bcrypt password hashing; RFID-based station login; JWT sessions with 8-hour expiry.
+Traceability
+Every pick event stored with full sensor snapshot; immutable once written; partitioned for 5-year retention.
+Maintainability
+Hardware device registry with firmware version, heartbeat, and calibration data; alert rules configurable without code change.
+3. SOLUTION OVERVIEW
+3.1 System Architecture
+The Caterpillar Smart Assistive Part Pick System is an IoT-enabled Manufacturing Execution System (MES) composed of three tiers:
+Edge Layer — Raspberry Pi units at each station orchestrate sensors (load cell, RFID, IR, barcode scanner, camera), LED strips, buzzer, push button, and LCD display over MQTT.
+Application Layer — A backend server runs the MES business logic: work order management, BOM/sequence loading, pick verification engine, override workflow, and WebSocket push to station displays.
+Data Layer — PostgreSQL database with the schema described in Section 9; partitioned tables for telemetry, pick events, and audit logs; read-optimised views for dashboards.
+3.2 High-Level System Flow Diagram
+The following diagram illustrates the end-to-end flow from Work Order creation to Pick Traceability:
+HIGH-LEVEL SYSTEM FLOW
+Plant Manager Creates BOM & Product
+→
+Production Engineer Defines Sequence
+→
+Line Supervisor Releases Work Order
+→
+System Assigns Operator & Station
+↓
+Operator Logs In via RFID / PIN
+→
+System Loads Pick Sequence for WO
+→
+LED Lights Correct Slot (Green)
+→
+Operator Picks Part
+↓
+Sensors Verify (Weight/RFID /IR/Camera)
+→
+PASS? Next Step + LED Blue
+→
+FAIL? Buzzer + Red LED
+→
+Override Workflow or Retry
+↓
+Pick Event Stored in DB (Immutable)
+→
+Session Completed → WO Updated
+→
+Shift Report Auto-Generated
+→
+KPI Dashboard Updated Live
+3.3 Key Technology Choices
+Component
+Technology
+Rationale
+Station Controller
+Raspberry Pi 4B
+GPIO support for all sensors; MQTT edge pub/sub; offline capability
+Communication
+MQTT (Mosquitto broker)
+Lightweight; real-time; handles unreliable factory WiFi gracefully
+Database
+PostgreSQL 15+
+ACID compliance; partitioned tables; JSONB for flexible payloads
+Auth
+bcrypt + JWT + RFID
+Industry-standard; fast station login via RFID tag
+Pick Verification
+Load cell + RFID + IR + Camera
+Multi-modal redundancy; configurable per slot
+Feedback
+WS2812B LED + Buzzer + LCD
+Low-cost, high-visibility; operator feedback under 200 ms
+USER ROLES & ACCESS MATRIX
+The system defines four roles in a strict hierarchy. Each role has distinct access privileges enforced through the database RBAC layer and application middleware.
+Role
+Responsibilities & Access
+Plant Manager
+Full read/write access to all modules. Approves BOMs, manages users, views plant-wide KPI dashboards, exports audit reports.
+Production Engineer
+Creates and versions BOMs, defines assembly sequences, maps parts to trolley slots, configures alert rules and LED patterns.
+Line Supervisor
+Releases Work Orders, assigns operators to stations, monitors live station dashboard, approves override requests, submits shift reports.
+Operator
+Executes pick sessions at assigned station, requests overrides, views step-by-step instructions on station display. Read-only to own session data.
+ROLE: PLANT MANAGER
+5.1 Responsibilities
+Define and maintain the organisational hierarchy: Plants → Production Lines → Stations.
+Create, update, and deactivate user accounts; assign roles and RFID login tags.
+Approve Bills of Materials before they can be used in production.
+View plant-wide OEE, quality rate, and error trend dashboards.
+Export audit logs and traceability reports for regulatory submissions.
+Configure system-level settings (shift times, JWT expiry, default tolerances).
+5.2 Plant Manager Workflow Diagram
+PLANT MANAGER WORKFLOW
+Login (Admin Credentials)
+→
+Plant Setup (Plants / Lines / Stations)
+→
+User Management (CRUD + RFID)
+→
+BOM Approval Workflow
+↓
+View Plant-wide KPI Dashboard
+→
+Drill into Station / Line Reports
+→
+Export Audit Logs / NCR Reports
+→
+System Configuration & Settings
+5.3 Key Data Entities Managed
+plants, production_lines, stations — organisational structure
+users — full CRUD including role assignment and RFID tag
+bom_headers — approval status (approved_by, approved_at)
+system_settings — app-wide configuration key-value store
+audit_logs — read-only access to all system actions
+kpi_snapshots — aggregated OEE/quality metrics across all levels
+ROLE: PRODUCTION ENGINEER
+6.1 Responsibilities
+Create and version Bills of Materials (BOM) linked to products and product variants.
+Define assembly sequences: ordered steps, per-step part, slot, LED colour, weight tolerance, RFID expectation, voice prompt, and display text.
+Map parts to trolley → pallet → slot hierarchy; configure which sensors verify each slot.
+Manage the parts master: part numbers, nominal weights, barcodes, RFID defaults.
+Configure alert rules, hardware thresholds, LED rules, and voice prompt templates.
+Maintain hardware device registry (IP, firmware version, calibration data).
+6.2 BOM & Sequence Creation Flow
+BOM & SEQUENCE CREATION FLOW
+Create / Select Product & Variant
+→
+Create BOM Header (version, dates)
+→
+Add BOM Line Items (part + qty)
+→
+Submit for Plant Manager Approval
+↓
+Create Assembly Sequence
+→
+Add Steps (part, slot, LED , weight, RFID)
+→
+Map Slots → Trolley → Pallet
+→
+Test Run & Activate Sequence
+6.3 Key Data Entities Managed
+parts_master, part_variants — part catalogue with weights, barcodes, RFID
+products, product_variants — end-product definitions
+bom_headers, bom_line_items — versioned bills of materials
+assembly_sequences, assembly_steps — pick instruction definitions
+trolleys, pallets, pallet_slots, slot_part_mappings — physical bin mapping
+hardware_devices — sensor/LED/buzzer registry with calibration
+alert_rules, hardware_thresholds, led_rules, voice_prompts — system behaviour config
+ROLE: LINE SUPERVISOR
+7.1 Responsibilities
+Release approved Work Orders to station queues with priority, shift, and scheduled time.
+Assign operators to Work Orders and stations; manage shift assignments.
+Monitor the live station dashboard (v_station_live_status) in real time.
+Review and approve or reject override requests raised by operators.
+Acknowledge and resolve open error log entries.
+Submit and review shift reports; sign off on quality rates.
+7.2 Override Approval Workflow
+OVERRIDE APPROVAL WORKFLOW
+Operator Pick FAILS (Sensor Mismatch)
+→
+Operator Selects Override Reason & Submits Request
+→
+System Notifies Supervisor
+↓
+Supervisor Reviews on Dashboard
+→
+APPROVE? Session Continues
+→
+REJECT? Operator Must Retry
+↓
+Override Event Logged (pick_events)
+→
+Error Log Updated (resolved)
+→
+Appears in Shift Report (override count)
+7.3 Key Data Entities Managed
+work_orders — create, release (status transitions), close
+work_order_operator_assignments — operator assignment
+user_shift_assignments — shift scheduling
+override_requests — review and approve/reject
+error_logs — acknowledge, resolve, escalate
+shift_reports — generate and submit
+notifications — receive critical alerts for assigned line
+ROLE: OPERATOR
+8.1 Responsibilities
+Log in to the station using RFID badge or PIN; station assigns the current Work Order session.
+Follow step-by-step guided pick instructions on the station display.
+Pick parts from LED-highlighted bin slots; await sensor confirmation before proceeding.
+Request override with a reason code if a pick repeatedly fails and a supervisor must intervene.
+Confirm session completion when all steps are done; log out of station.
+8.2 Pick Session Detailed Flow
+OPERATOR PICK SESSION FLOW
+RFID / PIN Station Login
+→
+Session Created in DB (pick_sessions)
+→
+Step 1 Instruction Displayed
+↓
+LED Lights Correct Slot (Green Solid)
+→
+Operator Reaches into Slot
+→
+Sensor Suite Activates: Weight+RFID+IR
+↓
+All Sensors PASS?
+→
+YES: LED Blue Pulse, Next Step Loaded
+→
+NO: Buzzer + Red LED, Error Logged
+↓
+Retry or Request Override
+→
+All Steps Done? Confirm Completion
+→
+Session Closed , WO Updated , Log Out
+8.3 Sensor Verification Decision Table
+Verification Method
+Weight OK
+RFID Match
+IR Triggered
+Result
+Combined (all)
+Yes
+Yes
+Yes
+PASS
+Combined
+Yes
+Yes
+No
+WARN → PASS
+Weight only
+Yes
+—
+—
+PASS
+RFID only
+—
+Yes
+—
+PASS
+Any fail
+No
+Any
+Any
+FAIL → Alert
+Override
+—
+—
+—
+OVERRIDE (logged)
+DATABASE SCHEMA
+9.1 Schema Overview
+The PostgreSQL database is organised into 19 logical sections. Partitioned tables (pick_events, hardware_telemetry, audit_logs) use monthly range partitions for performance and retention management.
+Schema Section
+Tables / Purpose
+1 — Enums
+Centralised type definitions: user_role, work_order_status, pick_result, verification_method, hardware_type, led_color, alert_type, etc.
+2 — Users & Auth
+users, user_sessions, user_shift_assignments — RBAC, bcrypt passwords, RFID login, JWT session management.
+3 — Plant Hierarchy
+plants, production_lines, stations — three-level org structure; station IP and MQTT topic config.
+4 — Hardware Registry
+hardware_devices, hardware_telemetry (partitioned), hardware_commands — full IoT device lifecycle and MQTT telemetry.
+5 — Parts Master
+parts_master, part_variants — part catalogue with nominal weights, barcodes, RFID defaults.
+6 — Trolley / Slot
+trolleys, pallets, pallet_slots, slot_part_mappings — physical bin hierarchy with sensor device FKs per slot.
+7 — Product & BOM
+products, product_variants, bom_headers, bom_line_items — versioned bills of materials with effective dates.
+8 — Assembly Sequences
+assembly_sequences, assembly_steps — per-step pick instructions with LED, weight, RFID, voice, timeout config.
+9 — Work Orders
+work_orders, work_order_operator_assignments — WO lifecycle (draft→released→in_progress→completed).
+10 — Pick Events
+pick_sessions, pick_events (partitioned) — core traceability: every sensor reading, result, and override per pick.
+11 — Error Logs
+error_logs — hardware and pick errors with severity, status, acknowledgement, and escalation.
+12 — Overrides
+override_requests — supervisor review workflow for pick step bypasses.
+13 — Shift Reports
+shift_reports, kpi_snapshots — auto-generated shift summaries and KPI time-series.
+14 — Audit Logs
+audit_logs (partitioned) — immutable log of every create/update/delete/login/override action.
+15 — Notifications
+notifications, alert_rules — in-app/email/SMS alerts with role-based routing and cooldown.
+16 — Configuration
+system_settings, hardware_thresholds, led_rules, voice_prompts — runtime config without code deploy.
+17 — Indexes
+Performance indexes on all FK, status, and timestamp columns; inherited by partition children.
+18 — Views
+v_station_live_status (supervisor dashboard), v_pick_traceability (NCR investigation).
+19 — Seed Data
+Default system_settings (shift times, tolerances, JWT expiry) and led_rules (idle, pass, fail, override patterns).
+9.2 Entity Relationship Diagram (Key Relationships)
+KEY ENTITY RELATIONSHIPS
+plants
+→ 1:N →
+production_lines
+→ 1:N →
+stations
+↓
+stations
+→ 1:N →
+hardware_devices
+→ 1:N →
+pallet_slots
+↓
+products
+→ 1:N →
+bom_headers
+→ 1:N →
+bom_line_items
+↓
+bom_headers
+→ 1:N →
+assembly_sequences
+→ 1:N →
+assembly_steps
+↓
+work_orders
+→ 1:N →
+pick_sessions
+→ 1:N →
+pick_events
+↓
+pick_events
+→ 0:1 →
+override_requests
+→ N:1 →
+error_logs
+HARDWARE ARCHITECTURE
+10.1 Station Hardware Layout
+Device
+Model / Type
+Function
+Raspberry Pi 4B
+4 GB RAM, GPIO
+Main station controller; MQTT pub/sub; sensor orchestration
+Load Cell + HX711
+0–5 kg, ±0.1 g
+Weigh part in slot; compare against nominal_weight_g ± tolerance
+RFID Scanner
+RC522 / MFRC522
+Read part/trolley/operator RFID tags; match expected_rfid
+IR Break-Beam
+E18-D80NK
+Detect hand/part entry into slot without touching part
+Barcode Scanner
+USB HID, 1D/2D
+Scan barcode on part or bin label; fallback verification
+Camera
+Pi Camera v2
+Vision verification; confidence score; snapshot stored on pick
+WS2812B LED Strip
+Addressable RGB
+Slot guidance (green), pass (blue pulse), fail (red fast blink)
+Buzzer
+Active 5V
+Audible alert on pick fail; configurable duration
+Push Button
+Momentary N/O
+Operator confirmation / override request trigger
+LCD / HDMI Display
+7-inch touchscreen
+Instruction display: part image, step text, progress bar
+10.2 MQTT Topic Structure
+All station-to-server and server-to-station communication uses the following MQTT topic hierarchy:
+Topic Pattern
+Purpose
+station/{id}/sensor/weight
+Load cell raw reading published by Pi
+station/{id}/sensor/rfid
+RFID tag scanned at slot
+station/{id}/sensor/ir
+IR beam break event
+station/{id}/sensor/barcode
+Barcode scan result
+station/{id}/sensor/camera
+Camera verification result + confidence
+station/{id}/cmd/led
+Server → Pi: LED colour + blink pattern command
+station/{id}/cmd/buzzer
+Server → Pi: Buzzer trigger duration
+station/{id}/cmd/display
+Server → Pi: Instruction content to render
+station/{id}/heartbeat
+Pi → Server: Device health ping every 30 s
+station/{id}/event/pick
+Server publishes pick result to dashboard subscribers
+KPIS & REPORTING
+11.1 Key Performance Indicators
+KPI
+Formula
+Target / Notes
+Pick Quality Rate
+passed / total × 100
+Target ≥ 99%. Stored in shift_reports.quality_rate.
+Override Rate
+overrides / total × 100
+Target ≤ 1%. High rate triggers supervisor alert.
+Avg Pick Response Time
+Sum(response_time_ms) / n
+Target ≤ 8 s per step. Stored per pick_event.
+OEE Score
+Availability × Performance × Quality
+Target ≥ 85%. Stored in shift_reports.oee_score.
+Error Resolution Time
+resolved_at − created_at (avg)
+Target ≤ 10 min for critical errors.
+Station Utilisation
+active_time / shift_duration
+Derived from work_orderactual_start/end vs shift window.
+11.2 Dashboard Views
+v_station_live_status — Real-time supervisor dashboard: station status, active WO, operator, step progress %, failed/overridden count.
+v_pick_traceability — NCR investigation view: full pick event with operator, part, weight readings, RFID match, camera result, override reason.
+kpi_snapshots (JSONB) — Flexible time-series store for hourly/shift/daily/weekly aggregates; queryable by station, line, or plant.
+SECURITY DESIGN
+Passwords hashed with bcrypt (cost factor ≥ 12); never stored in plaintext.
+JWT tokens expire after 8 hours (configurable via system_settings); revocable via user_sessions.revoked_at.
+Account lockout after configurable failed login attempts (users.failed_login_count / locked_until).
+RFID-based station login uses a unique tag per user; tags are hashed/salted before storage.
+All sensitive configuration values flagged system_settings.is_sensitive = TRUE; masked in API responses.
+Soft-delete pattern (users.deleted_at) preserves referential integrity of historical pick data.
+audit_logscaptures every create/update/delete/login/logout/override/config_change with IP and user agent.
+DEPLOYMENT ARCHITECTURE
+13.1 Component Map
+Component
+Host
+Notes
+PostgreSQL 15 DB
+On-premise server / VM
+Primary + replica; daily pg_dump backups
+MES Backend API
+Node.js / Python on server
+REST + WebSocket; connects to MQTT broker
+MQTT Broker
+Mosquitto on server
+Central message hub for all Raspberry Pi stations
+Raspberry Pi Edge
+One per station
+Runs sensor scripts; publishes MQTT; offline-safe
+Supervisor Dashboard
+Web browser (LAN)
+Live WebSocket feed; no external internet required
+Station Display
+HDMI to Pi / Tablet
+Renders step instructions; controlled via MQTT cmd
+13.2 Deployment Flow
+Factory LAN / WiFi
+→
+Raspberry Pi (per station)
+→
+Mosquitto MQTT Broker
+→
+MES Backend + PostgreSQL
+GLOSSARY
+Term
+Definition
+BOM
+Bill of Materials — the list of parts and quantities required to build a product.
+MES
+Manufacturing Execution System — software that manages and tracks production on the shop floor.
+MQTT
+Message Queuing Telemetry Transport — lightweight pub/sub protocol for IoT devices.
+OEE
+Overall Equipment Effectiveness — composite metric: Availability × Performance × Quality.
+Pick Event
+A single recorded instance of an operator picking a part, with full sensor readings and result.
+Pick Session
+A group of pick events representing one complete assembly unit being built under one Work Order.
+RFID
+Radio-Frequency Identification — contactless tag used to identify parts, trolleys, and operators.
+Slot
+Physical bin location on a pallet that holds a specific part; equipped with sensors (weight, IR, LED).
+Override
+A supervisor-approved bypass of a failed pick verification, logged with reason code.
+WO
+Work Order — a production task defining what product to build, on which station, in what quantity.
+NCR
+Non-Conformance Report — formal record of a quality defect or assembly error.
+DXA
+Document Xscape Attribute — unit used in DOCX formatting (1440 DXA = 1 inch).
+PLANT MANAGER PAGES
+Page Name
+Usage
+Dashboard
+The Dashboard provides a complete plant-wide overview of production performance. It displays key KPIs such as OEE, quality rate, active work orders, and error trends. It also includes a summarized live view of all stations, helping the manager quickly identify bottlenecks, inefficiencies, or abnormal conditions without needing to drill into operational details.
+Organization Management
+This page is used to define and manage the hierarchical structure of the factory, including plants, production lines, and stations. The manager can create, update, or deactivate these entities, ensuring that the system reflects the real-world manufacturing layout accurately.
+User Management
+This page allows the Plant Manager to create and manage all system users across roles. It includes assigning roles, linking RFID tags, controlling access permissions, and activating or deactivating users. This ensures secure and role-based system access.
+BOM Approval
+The BOM Approval page is used to review Bills of Materials created by the Production Engineer. The manager can approve or reject BOMs, ensuring that only validated and correct production configurations are used on the shop floor.
+Reports & Audit Logs
+This page provides access to detailed reports including traceability logs, audit trails, and KPI summaries. The manager can investigate production history, analyze performance trends, and export reports for compliance or decision-making purposes.
+System Settings
+This page allows configuration of system-wide parameters such as shift timings, tolerance levels, and session settings. It ensures that operational rules are standardized across the entire system.
+PRODUCTION ENGINEER PAGES
+Page Name
+Usage
+Parts Management
+This page is used to create and maintain the parts master database. It includes defining part numbers, weights, RFID/barcode details, and other attributes required for verification. It ensures all parts used in production are properly defined and validated.
+BOM Management
+The BOM Management page allows engineers to create and manage Bills of Materials for different products and variants. It supports versioning and editing, and once completed, BOMs are submitted for approval before being used in production.
+Assembly Sequence Builder
+This is the core configuration page where engineers define the step-by-step pick sequence. Each step includes part selection, slot location, LED guidance rules, and sensor verification logic. It ensures that the operator follows a precise and validated assembly process.
+Slot & Hardware Mapping
+This page is used to map physical storage structures such as trolleys, pallets, and slots. Engineers also assign sensors (weight, RFID, IR) to each slot, ensuring proper hardware integration for accurate part verification.
+Configuration (Rules)
+This page allows engineers to configure system behavior such as LED patterns, alert thresholds, and voice prompts. It ensures flexibility in how the system responds to different production scenarios without requiring code changes.
+LINE SUPERVISOR PAGES
+Page Name
+Usage
+Live Dashboard
+This page provides a real-time view of all stations and ongoing work orders. It displays operator activity, progress percentages, failure counts, and override requests. It enables the supervisor to monitor production continuously and take immediate action when issues arise.
+Work Order Management
+This page is used to create, manage, and release work orders for production. The supervisor defines product details, quantities, priorities, and assigns them to specific stations. It acts as the control center for production execution.
+Operator Assignment
+This page allows the supervisor to assign operators to stations and work orders. It also manages shift schedules, ensuring that the right personnel are available at the right time for efficient production flow.
+Override Management
+This page is used to review override requests raised by operators when a pick fails. The supervisor can approve or reject these requests based on sensor data and context, ensuring controlled and auditable exceptions in the process.
+Error Logs
+This page provides visibility into system and operational errors. The supervisor can filter, acknowledge, and resolve issues, ensuring smooth production and reducing downtime.
+Shift Reports
+This page displays automatically generated reports at the end of each shift, including performance metrics like pick rate, error count, and override statistics. The supervisor reviews and signs off on these reports.
+OPERATOR PAGES
+Page Name
+Usage
+Login Screen
+This page allows the operator to log in using RFID or PIN. It ensures secure and quick authentication, automatically linking the operator to a station and assigned work order.
+Pick Execution Screen
+This is the main working interface for the operator. It displays step-by-step instructions including part image, slot location, and quantity. It provides real-time feedback through sensors, LEDs, and alerts, guiding the operator through the picking process and ensuring accuracy.
+Override Request
+This page (usually a popup) allows the operator to request an override when a pick repeatedly fails. The operator selects a reason and submits the request for supervisor approval.
+Session Summary
+This page appears after completing all pick steps. It shows a summary of the session including total picks, pass/fail count, and confirmation of completion, ensuring proper closure of the work session.
+----- End of Document -----

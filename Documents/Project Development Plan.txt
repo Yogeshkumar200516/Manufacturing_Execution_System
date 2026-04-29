@@ -1,0 +1,275 @@
+﻿Smart Assistive Part Pick System
+Priority-Based Development Plan
+MES Frontend Pages — Development Cycle & Prioritization Guide
+Document Purpose
+This document defines the recommended order of page development for the Smart Assistive Part Pick System MES. All 20 pages across four roles (Plant Manager, Production Engineer, Line Supervisor, and Operator) are evaluated and sorted by development priority based on three criteria: foundational dependency (whether other pages rely on this one), workflow criticality (how central the page is to core system operation), and development complexity (estimated implementation effort). Pages are grouped into development phases to guide a logical and efficient build sequence.
+SECTION 1: MASTER PRIORITY TABLE — ALL 20 PAGES
+The table below lists every page across all four roles, ranked from highest to lowest development priority. The Priority Score reflects the combined weight of dependency, workflow criticality, and development complexity.
+#
+Page Name
+Role
+Phase
+Priority Rationale
+1
+Login Screen
+Operator
+Phase 1 — Foundation
+Entry point for all roles; authentication backbone required before any page works
+2
+Organization Management
+Plant Manager
+Phase 1 — Foundation
+Plants / Lines / Stations must exist before any WO, assignment, or dashboard can function
+3
+User Management
+Plant Manager
+Phase 1 — Foundation
+Users and RFID tags must be created before operators can log in or supervisors can be assigned
+4
+Parts Management
+Production Engineer
+Phase 1 — Foundation
+Parts master is the base reference for BOM, slots, and sequence; nothing can be built without it
+5
+BOM Management
+Production Engineer
+Phase 2 — Core Config
+BOMs define what parts go into each product; required before sequences and work orders can exist
+6
+Assembly Sequence Builder
+Production Engineer
+Phase 2 — Core Config
+The most complex page; defines step-by-step pick logic and LED/sensor rules per step
+7
+Slot & Hardware Mapping
+Production Engineer
+Phase 2 — Core Config
+Maps sensors and slots to the physical trolley layout; required for sequence steps to reference hardware
+8
+BOM Approval
+Plant Manager
+Phase 2 — Core Config
+BOMs cannot be used in production until approved; must follow BOM Management development
+9
+Work Order Management
+Line Supervisor
+Phase 3 — Execution
+Core production page; release WOs to stations to begin pick sessions
+10
+Operator Assignment
+Line Supervisor
+Phase 3 — Execution
+Assigns operators to stations and WOs; required before pick sessions can start
+11
+Pick Execution Screen
+Operator
+Phase 3 — Execution
+The primary operator interface; the central page of the entire system; sensor + LED + instructions
+12
+Override Request
+Operator
+Phase 3 — Execution
+Popup triggered during pick failure; tightly coupled to Pick Execution Screen
+13
+Override Management
+Line Supervisor
+Phase 3 — Execution
+Supervisor reviews operator override requests in real time; needed alongside Pick Execution
+14
+Live Dashboard
+Line Supervisor
+Phase 4 — Monitoring
+Real-time station overview; depends on active WOs, sessions, and pick events existing in DB
+15
+Dashboard
+Plant Manager
+Phase 4 — Monitoring
+Plant-wide KPI overview; depends on shift reports and kpi_snapshots being generated
+16
+Error Logs
+Line Supervisor
+Phase 4 — Monitoring
+Useful once system is running and generating error_log entries from picks and hardware
+17
+Session Summary
+Operator
+Phase 4 — Monitoring
+End-of-session summary; depends on completed pick sessions being stored in DB
+18
+Shift Reports
+Line Supervisor
+Phase 5 — Reporting
+Auto-generated at shift end; depends on pick sessions, KPI snapshots, and errors being recorded
+19
+Reports & Audit Logs
+Plant Manager
+Phase 5 — Reporting
+Comprehensive traceability and audit view; depends on full system activity data existing
+20
+System Settings
+Plant Manager
+Phase 5 — Reporting
+Low risk; can be configured last once all operational defaults are known from live usage
+SECTION 2: DEVELOPMENT PHASES IN DETAIL
+The 20 pages are organized into five sequential development phases. Each phase builds upon the previous. Do not start a phase until all pages in the prior phase are functional and tested. This sequence minimizes rework and ensures that every page has the data and dependencies it needs.
+PHASE 1 — Foundation (4 Pages)
+These are the absolute prerequisites. Without these pages, no other page in the system can operate correctly. Build and fully test these before proceeding.
+1. Login Screen  (Role: Operator / All Roles)
+The login screen is the gateway for every role in the system. It handles RFID badge authentication and PIN login, creates user sessions in the database, and routes users to their respective dashboards. This page must be built first because every other page requires an authenticated session to function.
+Development focus: JWT token generation, RFID reader integration, session creation in DB, role-based redirect logic after login.
+2. Organization Management  (Role: Plant Manager)
+This page creates the fundamental data hierarchy: Plants, Production Lines, and Stations. Every other entity in the system — Work Orders, operators, dashboards, hardware devices — references a station. If stations do not exist, nothing can be assigned or executed.
+Development focus: CRUD for plants, lines, and stations; station MQTT topic and IP configuration; UI tree or list view for hierarchy.
+3. User Management  (Role: Plant Manager)
+All operators, supervisors, engineers, and managers are created here. RFID tags are linked to users on this page. Without users, the login screen has no accounts to authenticate. Build this immediately after Organization Management.
+Development focus: Role-based user creation, RFID tag assignment, activation/deactivation toggle, password hashing with bcrypt.
+4. Parts Management  (Role: Production Engineer)
+The parts master is the central reference table for all BOMs, sequences, and slot mappings. Every step in an assembly sequence references a part from this catalogue. Building this early means the rest of the configuration pages have real data to work with.
+Development focus: Part number, nominal weight, RFID default, barcode, image upload, part variant support.
+PHASE 2 — Core Configuration (4 Pages)
+With users, structure, and parts in place, Phase 2 builds the production configuration layer. These pages define what gets built, in what order, and how the hardware verifies each pick.
+5. BOM Management  (Role: Production Engineer)
+Bills of Materials define the full list of parts required to manufacture a product variant. BOMs are the link between the parts master and the assembly sequence. They must be created and submitted for approval before sequences and work orders can reference them.
+Development focus: BOM header creation, line item management (part + quantity), version control, submit-for-approval workflow, effective dates.
+6. Assembly Sequence Builder  (Role: Production Engineer)
+This is the most technically complex page in the entire system. It defines step-by-step pick instructions: for each step, the engineer specifies the target part, the physical slot, the LED color and pattern, the sensor verification method (weight tolerance, expected RFID, IR trigger), voice prompt, and display text. This page is the brain of the guided pick system.
+Development focus: Drag-and-drop step ordering, per-step slot picker, per-step sensor rule configuration, LED color selector, voice prompt linkage, test-run capability.
+7. Slot & Hardware Mapping  (Role: Production Engineer)
+This page maps the physical trolley-pallet-slot hierarchy and assigns hardware devices (load cell, RFID reader, IR sensor, LED segment) to each slot. The Assembly Sequence Builder references slot IDs from this page, so it should be built in parallel or just before the sequence builder.
+Development focus: Trolley/pallet/slot CRUD, sensor device assignment per slot, visual bin layout view, firmware and calibration data display.
+8. BOM Approval  (Role: Plant Manager)
+Once the Production Engineer submits a BOM, the Plant Manager must approve it before it can be used in a Work Order. This page is a review and approval interface. It is simple to build but is a required workflow gate.
+Development focus: List of pending BOMs, detail view per BOM, approve/reject action with comment, status update in DB.
+PHASE 3 — Execution (5 Pages)
+Phase 3 is the operational heart of the system. These pages enable actual production: creating work orders, assigning operators, executing picks, and managing exceptions. This phase requires all of Phase 1 and Phase 2 to be complete.
+9. Work Order Management  (Role: Line Supervisor)
+This page creates, manages, and releases work orders. A work order links a product/BOM/sequence to a station and a target quantity. Releasing a WO pushes it to the station queue, enabling the pick session to begin. This is the primary production control page for the supervisor.
+Development focus: WO creation form, status transitions (draft → released → in_progress → completed), station and shift assignment, priority setting, bulk release capability.
+10. Operator Assignment  (Role: Line Supervisor)
+Before a pick session starts, an operator must be formally assigned to the work order and station. This page manages those assignments and also handles shift scheduling. It is tightly linked to Work Order Management and should be built alongside it.
+Development focus: Operator-to-WO assignment, station assignment, shift schedule table, availability check against active sessions.
+11. Pick Execution Screen  (Role: Operator)
+This is the most important page in the system from an end-user and business-value perspective. It is the screen the operator sees on the station display during active production. It shows the current step instruction, part image, slot indicator, real-time sensor feedback, and progress bar. It receives live updates over WebSocket from the backend as sensors fire.
+Development focus: Step-by-step UI with part image and slot highlight, WebSocket listener for sensor events, LED status color display, pass/fail animation and buzzer trigger, progress tracker, override request button.
+12. Override Request  (Role: Operator)
+This is a modal or popup triggered from the Pick Execution Screen when a pick fails repeatedly. The operator selects a reason code and submits the override request to the supervisor. It should be built as part of the Pick Execution Screen work, as it shares the same session context.
+Development focus: Reason code dropdown, submission to override_requests table, real-time status update (pending/approved/rejected) shown to operator, session pause logic during override wait.
+13. Override Management  (Role: Line Supervisor)
+This page lets the supervisor review and respond to override requests in real time. When an operator submits an override, the supervisor sees it here and can approve or reject it. This page must be developed alongside the Override Request page to test the full approval workflow.
+Development focus: Real-time notification of new override requests, detail view (sensor data, step info, operator reason), approve/reject action, status push back to operator session via WebSocket.
+PHASE 4 — Monitoring (4 Pages)
+Once the execution layer is functional and pick data is accumulating in the database, the monitoring pages become meaningful. These pages visualize live and historical data and should be built after Phase 3.
+14. Live Dashboard  (Role: Line Supervisor)
+This is the supervisor's real-time command center. It displays the status of all stations on the line, active work orders, operator progress percentages, failed pick counts, and override request queue. It queries the v_station_live_status database view and refreshes via WebSocket.
+Development focus: Multi-station card grid, live progress bar per station, color-coded status indicators, override badge/notification, quick-link to Override Management.
+15. Dashboard  (Role: Plant Manager)
+The plant manager's top-level KPI overview. Displays OEE, pick quality rate, active work orders, error trends, and station summaries for the entire plant. This page aggregates from kpi_snapshots and shift_reports, so it requires data from completed sessions.
+Development focus: KPI card widgets, line/station drill-down navigation, time-range selector (shift/day/week), trend charts, error count summary.
+16. Error Logs  (Role: Line Supervisor)
+Provides a filterable list of hardware and pick errors. Supervisors acknowledge, escalate, and resolve errors here. This page becomes useful once the system is producing error_log entries from active pick sessions and hardware telemetry.
+Development focus: Filterable table by severity/status/station, acknowledge action, resolve with resolution note, escalation flag, export capability.
+17. Session Summary  (Role: Operator)
+Displayed automatically after the operator completes all pick steps in a session. Shows total picks, pass/fail count, time taken, and override count. This is a low-complexity page and serves as a clean session close experience for the operator.
+Development focus: Summary card UI, read from completed pick_sessions and pick_events, confirmation/logout button, print or PDF option.
+PHASE 5 — Reporting & Configuration (3 Pages)
+The final phase covers reporting and system-level configuration. These pages rely on all prior phases being operational and producing data. They are lower risk to delay and do not block production execution.
+18. Shift Reports  (Role: Line Supervisor)
+Auto-generated reports at shift end summarizing quality rate, total picks, error count, override count, OEE score, and average pick time. The supervisor reviews and digitally signs off on the report. Depends on shift_reports and kpi_snapshots being populated by the backend at shift close.
+Development focus: Read-only report view with sign-off action, filter by date/station/line, PDF export, historical report archive list.
+19. Reports & Audit Logs  (Role: Plant Manager)
+The most comprehensive reporting page. Provides access to pick traceability (v_pick_traceability view), full audit logs, operator performance, BOM compliance, and exportable NCR-ready reports. This page is most useful once significant pick history is in the database.
+Development focus: Traceability search by WO/operator/part/date, audit log table with filters, export to CSV/PDF, KPI trend charts, access restricted to Plant Manager role.
+20. System Settings  (Role: Plant Manager)
+Allows the Plant Manager to configure system-wide parameters: shift start/end times, JWT expiry duration, weight tolerance defaults, alert cooldowns, and other key-value settings stored in the system_settings table. This page is non-urgent since sensible defaults can be seeded into the database during initial deployment.
+Development focus: Key-value settings table with type-aware input controls (time picker, number, toggle), sensitive value masking, save with audit log entry.
+SECTION 3: PAGES YOU CAN SKIP OR DEFER
+Based on your stated goal of reducing scope while maintaining a fully functional system, the following pages are safe to defer to a later iteration without blocking core production operations:
+Page
+Role
+Why It Can Be Deferred
+System Settings
+Plant Manager
+Defaults can be hard-coded or seeded in the database; this page adds convenience but not functionality.
+Reports & Audit Logs
+Plant Manager
+The database captures all data from day one; this UI layer can be added after go-live for compliance reporting.
+Session Summary
+Operator
+Operators can log out directly; this page improves UX but is not critical to pick execution.
+Error Logs
+Line Supervisor
+Error data exists in DB; supervisors can acknowledge errors through the Live Dashboard in early versions.
+Deferring these 4 pages reduces your initial build from 20 pages down to 16 pages without any loss of core production, verification, or traceability functionality.
+SECTION 4: PAGE DEPENDENCY MAP
+The following table shows which pages each page depends on. A page should not be built until all its listed dependencies are complete and testable.
+Page
+Depends On (Must Build First)
+Login Screen
+None — build first
+Organization Management
+Login Screen
+User Management
+Login Screen, Organization Management
+Parts Management
+Login Screen, User Management
+BOM Management
+Parts Management, Organization Management
+Slot & Hardware Mapping
+Organization Management, Parts Management
+Assembly Sequence Builder
+BOM Management, Slot & Hardware Mapping, Parts Management
+BOM Approval
+BOM Management, User Management
+Work Order Management
+BOM Approval, Assembly Sequence Builder, Organization Management
+Operator Assignment
+Work Order Management, User Management
+Pick Execution Screen
+Work Order Management, Operator Assignment, Assembly Sequence Builder, Login Screen
+Override Request
+Pick Execution Screen
+Override Management
+Override Request, User Management
+Live Dashboard
+Pick Execution Screen, Work Order Management, Override Management
+Dashboard (PM)
+Live Dashboard, Shift Reports, KPI data in DB
+Error Logs
+Pick Execution Screen (errors being generated)
+Session Summary
+Pick Execution Screen (sessions being completed)
+Shift Reports
+Pick Execution Screen, Work Order Management, KPI snapshot generation
+Reports & Audit Logs
+All Phase 1–4 pages (requires full system data)
+System Settings
+Login Screen, User Management (Plant Manager access)
+SECTION 5: DEVELOPMENT CHECKLIST
+Use this checklist to track your progress through each phase. Mark each page complete only when it is fully built, connected to the live database, and tested end-to-end.
+Phase 1 — Foundation
+Login Screen (Operator / All Roles)
+Organization Management (Plant Manager)
+User Management (Plant Manager)
+Parts Management (Production Engineer)
+Phase 2 — Core Configuration
+BOM Management (Production Engineer)
+Assembly Sequence Builder (Production Engineer)
+Slot & Hardware Mapping (Production Engineer)
+BOM Approval (Plant Manager)
+Phase 3 — Execution
+Work Order Management (Line Supervisor)
+Operator Assignment (Line Supervisor)
+Pick Execution Screen (Operator)
+Override Request (Operator)
+Override Management (Line Supervisor)
+Phase 4 — Monitoring
+Live Dashboard (Line Supervisor)
+Dashboard (Plant Manager)
+Error Logs (Line Supervisor)
+Session Summary (Operator)
+Phase 5 — Reporting & Configuration
+Shift Reports (Line Supervisor)
+Reports & Audit Logs (Plant Manager)
+System Settings (Plant Manager)
+Development Recommendation
+Focus your first development sprint entirely on completing Phase 1 and Phase 2. Once Parts, BOMs, Sequences, and Slots are configurable, you will have a fully testable data backbone. Phase 3 is where the core business value is demonstrated — the Pick Execution Screen, Work Order Management, and Override workflow together represent the minimum viable product. Phases 4 and 5 add visibility and reporting on top of an already operational system. If you need to launch with a reduced scope, completing Phases 1 through 3 (13 pages) gives you a fully functional, traceable, and verifiable pick system ready for production use.
